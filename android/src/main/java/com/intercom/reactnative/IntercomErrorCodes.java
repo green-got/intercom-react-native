@@ -14,6 +14,7 @@ public class IntercomErrorCodes {
   public static final String INITIALIZE_ERROR = "111";
   public static final String SET_USER_JWT_PROVIDER = "112";
   public static final String REMOVE_USER_JWT_PROVIDER = "113";
+  public static final String CHANGE_WORKSPACE = "114";
   public static final String DISPLAY_MESSENGER = "201";
   public static final String DISPLAY_MESSENGER_COMPOSER = "202";
   public static final String DISPLAY_CONTENT = "203";
