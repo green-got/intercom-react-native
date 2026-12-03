@@ -91,6 +91,24 @@ export type IntercomType = {
   initialize: (apiKey: string, appId: string) => Promise<boolean>;
 
   /**
+   * Point the SDK at another Intercom workspace at runtime.
+   * Logs the current user out, clears the SDK's cached data, and connects to the
+   * workspace of `appId`. Log a user in again afterwards.
+   *
+   * The choice is saved on the device: native initialization at the next launch
+   * uses this workspace instead of the one passed to `initialize`, so the SDK
+   * never talks to one workspace with a user that belongs to another.
+   *
+   * Calling it with the workspace already in use does nothing and keeps the user
+   * logged in. If the SDK is not initialized yet, it initializes it.
+   *
+   * @param apiKey The platform's API key of the target workspace
+   * @param appId The App ID of the target workspace
+   * @return {Promise<boolean>} Resolves to true when the workspace changed, false when it was already in use
+   */
+  changeWorkspace: (apiKey: string, appId: string) => Promise<boolean>;
+
+  /**
    * Login a unidentified user.
    * This is a user that doesn't have any identifiable information such as a `userId` or `email`.
    * @return {Promise<boolean>} A promise to the token.
@@ -341,54 +359,57 @@ export type IntercomType = {
   bootstrapEventListeners: () => () => void;
 };
 
+const credentialRules = {
+  ios: { prefix: 'ios_sdk-', minLength: 48 },
+  android: { prefix: 'android_sdk-', minLength: 52 },
+};
+
+const validateCredentials = (
+  apiKey: string,
+  appId: string
+): Error | undefined => {
+  if (!apiKey || typeof apiKey !== 'string' || apiKey.trim() === '') {
+    return new Error('Intercom: apiKey is required and must be a string');
+  }
+  if (!appId || typeof appId !== 'string' || appId.trim() === '') {
+    return new Error('Intercom: appId is required and must be a string');
+  }
+
+  const platform = Platform.OS as 'ios' | 'android';
+  const rules = credentialRules[platform];
+
+  if (!rules) {
+    return new Error(
+      `Intercom: Platform "${platform}" is not supported. Only iOS and Android are supported.`
+    );
+  }
+  if (!apiKey.startsWith(rules.prefix)) {
+    return new Error(
+      `Intercom: ${platform} API key must start with "${rules.prefix}"`
+    );
+  }
+  if (apiKey.length < rules.minLength) {
+    return new Error(
+      `Intercom: ${platform} API key must be at least ${rules.minLength} characters long`
+    );
+  }
+  return undefined;
+};
+
 let userJwtRequestSubscription: EmitterSubscription | undefined;
 
 const Intercom: IntercomType = {
   initialize: (apiKey, appId) => {
-    if (!apiKey || typeof apiKey !== 'string' || apiKey.trim() === '') {
-      return Promise.reject(
-        new Error('Intercom: apiKey is required and must be a string')
-      );
-    }
-    if (!appId || typeof appId !== 'string' || appId.trim() === '') {
-      return Promise.reject(
-        new Error('Intercom: appId is required and must be a string')
-      );
-    }
-
-    const platform = Platform.OS as 'ios' | 'android';
-    const platformRules = {
-      ios: { prefix: 'ios_sdk-', minLength: 48 },
-      android: { prefix: 'android_sdk-', minLength: 52 },
-    };
-
-    const rules = platformRules[platform];
-
-    if (!rules) {
-      return Promise.reject(
-        new Error(
-          `Intercom: Platform "${platform}" is not supported. Only iOS and Android are supported.`
-        )
-      );
-    }
-
-    if (!apiKey.startsWith(rules.prefix)) {
-      return Promise.reject(
-        new Error(
-          `Intercom: ${platform} API key must start with "${rules.prefix}"`
-        )
-      );
-    }
-
-    if (apiKey.length < rules.minLength) {
-      return Promise.reject(
-        new Error(
-          `Intercom: ${platform} API key must be at least ${rules.minLength} characters long`
-        )
-      );
-    }
-
-    return IntercomModule.initialize(apiKey, appId);
+    const error = validateCredentials(apiKey, appId);
+    return error
+      ? Promise.reject(error)
+      : IntercomModule.initialize(apiKey, appId);
+  },
+  changeWorkspace: (apiKey, appId) => {
+    const error = validateCredentials(apiKey, appId);
+    return error
+      ? Promise.reject(error)
+      : IntercomModule.changeWorkspace(apiKey, appId);
   },
   loginUnidentifiedUser: () => IntercomModule.loginUnidentifiedUser(),
   loginUserWithUserAttributes: (userAttributes) =>

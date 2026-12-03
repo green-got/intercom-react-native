@@ -28,7 +28,6 @@ import io.intercom.android.sdk.IntercomError;
 import io.intercom.android.sdk.IntercomSpace;
 import io.intercom.android.sdk.IntercomStatusCallback;
 import io.intercom.android.sdk.UserAttributes;
-import io.intercom.android.sdk.api.ReactNativeHeaderInterceptor;
 import io.intercom.android.sdk.helpcenter.api.CollectionContentRequestCallback;
 import io.intercom.android.sdk.helpcenter.api.CollectionRequestCallback;
 import io.intercom.android.sdk.helpcenter.api.HelpCenterArticleSearchResult;
@@ -658,10 +657,20 @@ public class IntercomModule extends ReactContextBaseJavaModule {
     }
   }
 
+  @ReactMethod
+  public void changeWorkspace(String apiKey, String appId, Promise promise) {
+    try {
+      Application application = (Application) getReactApplicationContext().getApplicationContext();
+      promise.resolve(IntercomWorkspace.change(application, apiKey, appId));
+    } catch (Exception err) {
+      Log.e(NAME, "changeWorkspace error:");
+      Log.e(NAME, err.toString());
+      promise.reject(IntercomErrorCodes.CHANGE_WORKSPACE, err.toString());
+    }
+  }
+
   public static synchronized void initialize(Application application, String apiKey, String appId) {
-    String sdkVersion = BuildConfig.INTERCOM_VERSION_NAME;
-    ReactNativeHeaderInterceptor.setReactNativeVersion(application.getApplicationContext(), sdkVersion);
-    Intercom.initialize(application, apiKey, appId);
+    IntercomWorkspace.initialize(application, apiKey, appId);
   }
 
 }

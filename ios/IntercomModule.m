@@ -25,6 +25,7 @@ NSString *SET_AUTH_TOKENS = @"110";
 NSString *INITIALIZE_ERROR = @"111";
 NSString *SET_USER_JWT_PROVIDER = @"112";
 NSString *REMOVE_USER_JWT_PROVIDER = @"113";
+NSString *CHANGE_WORKSPACE = @"114";
 NSString *SEND_TOKEN_TO_INTERCOM = @"302";
 NSString *FETCH_HELP_CENTER_COLLECTIONS = @"901";
 NSString *FETCH_HELP_CENTER_COLLECTION = @"902";
@@ -49,7 +50,51 @@ RCT_EXPORT_METHOD(initialize:(NSString *)apiKey
     }
 }
 
+static NSString *const WORKSPACE_API_KEY = @"IntercomReactNativeWorkspaceApiKey";
+static NSString *const WORKSPACE_APP_ID = @"IntercomReactNativeWorkspaceAppId";
+static NSString *currentApiKey = nil;
+static NSString *currentAppId = nil;
+
+RCT_EXPORT_METHOD(changeWorkspace:(NSString *)apiKey
+                  appId:(NSString *)appId
+                  resolve:(RCTPromiseResolveBlock)resolve
+                  reject:(RCTPromiseRejectBlock)reject) {
+    @try {
+        resolve(@([IntercomModule changeWorkspace:apiKey withAppId:appId]));
+    } @catch (NSException *exception) {
+        NSLog(@"changeWorkspace error: %@", exception.reason);
+        reject(CHANGE_WORKSPACE, @"Failed to change Intercom workspace", [self exceptionToError:exception :CHANGE_WORKSPACE :@"changeWorkspace"]);
+    }
+}
+
++ (BOOL)changeWorkspace:(nonnull NSString *)apiKey withAppId:(nonnull NSString *)appId {
+    if (![apiKey hasPrefix:@"ios_sdk-"] || apiKey.length < 48 || appId.length == 0) {
+        @throw [NSException exceptionWithName:NSInvalidArgumentException
+                                       reason:@"Invalid Intercom workspace credentials"
+                                     userInfo:nil];
+    }
+    if ([apiKey isEqualToString:currentApiKey] && [appId isEqualToString:currentAppId]) {
+        return NO;
+    }
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    [defaults setObject:apiKey forKey:WORKSPACE_API_KEY];
+    [defaults setObject:appId forKey:WORKSPACE_APP_ID];
+    if (currentAppId != nil) {
+        [Intercom logout];
+    }
+    [IntercomModule initialize:apiKey withAppId:appId];
+    return YES;
+}
+
 + (void)initialize:(nonnull NSString *)apiKey withAppId:(nonnull NSString *)appId {
+    NSUserDefaults *defaults = [NSUserDefaults standardUserDefaults];
+    NSString *savedApiKey = [defaults stringForKey:WORKSPACE_API_KEY];
+    NSString *savedAppId = [defaults stringForKey:WORKSPACE_APP_ID];
+    if (savedApiKey.length > 0 && savedAppId.length > 0) {
+        apiKey = savedApiKey;
+        appId = savedAppId;
+    }
+
     NSString *version = @"0";
 
     NSString *path = [[NSBundle mainBundle] pathForResource:@"IntercomFramework" ofType:@"bundle"];
@@ -69,6 +114,8 @@ RCT_EXPORT_METHOD(initialize:(NSString *)apiKey
 
     [Intercom setReactNativeVersion:version];
     [Intercom setApiKey:apiKey forAppId:appId];
+    currentApiKey = apiKey;
+    currentAppId = appId;
     NSLog(@"initialized Intercom module");
 }
 
