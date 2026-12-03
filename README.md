@@ -393,7 +393,7 @@ import intercom_react_native
 ```Swift
 func application(_ application: UIApplication, didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?) -> Bool {
   ....
-     Intercom.setApiKey("<Your iOS API Key>", forAppId: "<Your App ID>")
+     IntercomModule.initialize("<Your iOS API Key>", withAppId: "<Your App ID>")
   ....
 }
 
@@ -883,6 +883,45 @@ await Intercom.initialize(apiKey, 'your_app_id');
 ### Returns
 
 `Promise<boolean>`
+
+---
+
+### `Intercom.changeWorkspace(apiKey, appId)`
+
+Point the SDK at another Intercom workspace at runtime, for an app whose users belong to more than one workspace. It logs the current user out, clears the SDK's cached data and connects to the new workspace. Log a user in again afterwards.
+
+On Android it calls the native SDK's `Intercom.client().changeWorkspace` (Android SDK 17.0.0 and later); calling `initialize` a second time does nothing there. On iOS it calls `Intercom.setApiKey:forAppId:` again, which resets the SDK when the App ID changes.
+
+The workspace is saved on the device. Native initialization at the next launch, `IntercomModule.initialize` or the Expo plugin's, uses the saved workspace instead of the one it is given, so the SDK never talks to one workspace with a user who belongs to another.
+
+Calling it with the workspace already in use does nothing and keeps the user logged in. If the SDK is not initialized yet, it initializes it with these credentials. With manual initialization, call `initialize` first at each launch: it restores the saved workspace, so the switch can log out the user who belongs to it.
+
+The workspace is saved only once the switch has succeeded. If the promise rejects, the next launch uses the previous workspace, and calling `changeWorkspace` again always runs a full switch.
+
+### Options
+
+| Name   | Type   | Required | Description                                     |
+| ------ | ------ | -------- | ----------------------------------------------- |
+| apiKey | string | yes      | The target workspace's platform-specific API key |
+| appId  | string | yes      | The target workspace's App ID                    |
+
+### Examples
+
+```javascript
+import { Platform } from 'react-native';
+
+const v2Workspace = {
+  apiKey: Platform.select({ ios: 'ios_sdk-abc123', android: 'android_sdk-xyz789' }),
+  appId: 'v2_app_id',
+};
+
+await Intercom.changeWorkspace(v2Workspace.apiKey, v2Workspace.appId);
+await Intercom.loginUserWithUserAttributes({ userId: 'usr_123' });
+```
+
+### Returns
+
+`Promise<boolean>`: `true` when the workspace changed, `false` when it was already in use.
 
 ---
 
