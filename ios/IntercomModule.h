@@ -8,6 +8,7 @@
 #endif
 
 + (void)initialize:(nonnull NSString *)apiKey withAppId:(nonnull NSString *)appId;
++ (BOOL)changeWorkspace:(nonnull NSString *)apiKey withAppId:(nonnull NSString *)appId;
 + (void)setDeviceToken:(nonnull NSData *)deviceToken;
 + (BOOL)isIntercomPushNotification:(nonnull NSDictionary *)userInfo;
 + (void)handleIntercomPushNotification:(nonnull NSDictionary *)userInfo;
